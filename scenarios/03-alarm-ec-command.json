@@ -1,0 +1,22 @@
+{
+  "name": "03 設備常數 / 主機命令 / 警報",
+  "description": "設定 EC S2F15 → 讀回 S2F13 → 主機命令 S2F41 → 觸發警報 S5F1",
+  "equipment": {
+    "mdln": "DEMO-EQP",
+    "softRev": "1.0.0",
+    "ecids": [
+      { "id": 1, "name": "MaxTemp", "units": "C", "min": { "U2": 0 }, "max": { "U2": 300 }, "default": { "U2": 200 }, "value": { "U2": 200 } }
+    ],
+    "alarms": [ { "id": 5, "code": 1, "text": "Temp high", "enabled": true } ]
+  },
+  "steps": [
+    { "op": "send", "desc": "建立通訊", "sxf": "S1F13", "body": { "L": [] }, "expect": "S1F14" },
+    { "op": "send", "desc": "設定 EC1 = 250", "sxf": "S2F15",
+      "body": { "L": [ { "L": [ { "U4": 1 }, { "U2": 250 } ] } ] }, "expect": "S2F16", "asserts": [ { "path": "", "bin": 0 } ] },
+    { "op": "send", "desc": "讀回 EC1", "sxf": "S2F13", "body": { "L": [ { "U4": 1 } ] }, "expect": "S2F14", "asserts": [ { "path": "0", "u4": 250 } ] },
+    { "op": "send", "desc": "主機命令 START", "sxf": "S2F41",
+      "body": { "L": [ { "A": "START" }, { "L": [] } ] }, "expect": "S2F42", "asserts": [ { "path": "0", "bin": 0 } ] },
+    { "op": "set-alarm", "desc": "設備觸發警報 ALID5", "alid": 5, "set": true },
+    { "op": "expect-alarm", "desc": "主機應收到 ALID5 警報", "alid": 5 }
+  ]
+}

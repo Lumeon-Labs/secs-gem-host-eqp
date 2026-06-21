@@ -1,0 +1,18 @@
+{
+  "name": "01 連線建立與狀態查詢",
+  "description": "建立通訊 S1F13 → AYT S1F1 → 讀狀態變數 S1F3 → 請求上線 S1F17",
+  "equipment": {
+    "mdln": "DEMO-EQP",
+    "softRev": "1.0.0",
+    "svids": [
+      { "id": 1, "name": "ProcessState", "value": { "A": "IDLE" } },
+      { "id": 2, "name": "Temperature", "units": "C", "value": { "F4": 25.5 } }
+    ]
+  },
+  "steps": [
+    { "op": "send", "desc": "建立通訊", "sxf": "S1F13", "body": { "L": [] }, "expect": "S1F14", "asserts": [ { "path": "0", "bin": 0 } ] },
+    { "op": "send", "desc": "Are You There", "sxf": "S1F1", "expect": "S1F2", "asserts": [ { "path": "0", "ascii": "DEMO-EQP" } ] },
+    { "op": "send", "desc": "讀 SVID 1,2", "sxf": "S1F3", "body": { "L": [ { "U4": 1 }, { "U4": 2 } ] }, "expect": "S1F4", "asserts": [ { "path": "0", "ascii": "IDLE" } ] },
+    { "op": "send", "desc": "請求上線", "sxf": "S1F17", "expect": "S1F18", "asserts": [ { "path": "", "bin": 0 } ] }
+  ]
+}

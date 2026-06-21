@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SECS/GEM 模擬器 — 使用說明</title>
+<style>
+ body{font-family:"Noto Sans TC",-apple-system,system-ui,sans-serif;color:#1a1a1a;background:#fff;line-height:1.75;max-width:720px;margin:0 auto;padding:32px 20px}
+ h1{font-size:1.8rem}
+ h2{font-size:1.35rem;margin-top:2em;border-bottom:1px solid #eee;padding-bottom:.2em}
+ h3{font-size:1.08rem;margin-top:1.4em}
+ blockquote{border-left:4px solid #ccc;background:#f7f7f7;margin:1em 0;padding:.6em 1em;color:#444}
+ table{border-collapse:collapse;width:100%;margin:1em 0;font-size:.9rem}
+ th,td{border:1px solid #ddd;padding:6px 10px;text-align:left;vertical-align:top}
+ th{background:#fafafa}
+ code{background:#f2f2f2;padding:1px 5px;border-radius:3px;font-family:ui-monospace,Consolas,monospace;font-size:.88em}
+ pre{background:#f7f7f7;border:1px solid #eee;border-radius:6px;padding:12px;overflow:auto}
+ pre code{background:none;padding:0}
+ a{color:#2256b0}
+ ol li{margin:.3em 0}
+ .muted{color:#777}
+</style>
+</head>
+<body>
+
+<h1>SECS/GEM 模擬器 — 使用說明</h1>
+<p class="muted">Lumeon Tech · 明際資訊　|　.NET 8</p>
+
+<h2>1. 環境需求</h2>
+<ul>
+<li>.NET 8 SDK（專案以 <code>global.json</code> 釘選 8.0.x；新版 SDK 亦可建置 net8.0）</li>
+<li>Windows / macOS / Linux 皆可（Web 與 CLI 為跨平台；無 WPF 相依）</li>
+</ul>
+
+<h2>2. 建置與測試</h2>
+<pre><code># 於專案根目錄
+dotnet build SecsGemSimulator.sln
+
+# 跑全部測試（單元 + 真實 TCP loopback 整合測試）
+dotnet test</code></pre>
+<blockquote>
+整合測試會在 <code>127.0.0.1</code> 隨機 port 拉起 EQP + Host 實際連線，
+驗證 Select 握手、Linktest、T3 逾時、閒置存活、完整 GEM 流程與 S9 錯誤路徑。
+</blockquote>
+
+<h2>3. 啟動 Web 觀測介面</h2>
+<pre><code>dotnet run --project src/SecsGem.Web --urls http://localhost:5186</code></pre>
+<p>瀏覽器開啟 <code>http://localhost:5186</code>，操作步驟：</p>
+<ol>
+<li>點「<strong>▶ 啟動模擬器（連線）</strong>」：進程內同時拉起 EQP（被動）與 Host（主動），經真實 TCP 對接至 <code>Selected</code>。</li>
+<li>用上方按鈕驅動 GEM 對話：<code>S1F13 建立通訊</code>、<code>S1F1 AYT</code>、<code>S1F3 讀狀態</code>、<code>S2F13 讀常數</code>、<code>S2F41 主機命令</code>、<code>S1F17 上線</code>、<code>S1F15 離線</code>。</li>
+<li>用設備端按鈕主動發訊：<code>觸發事件 → S6F11</code>、<code>觸發警報 → S5F1</code>。</li>
+<li>下方「訊息追蹤」即時顯示每筆訊息的方向（H→E / E→H）、SxFy、與原始 Hex；上方狀態列顯示 HSMS / 通訊 / 控制狀態。</li>
+</ol>
+
+<h2>4. 跑 headless 場景驗證（CLI）</h2>
+<p>不需開瀏覽器，對一批場景檔逐一以真實 TCP 執行並輸出 HTML 報告：</p>
+<pre><code>dotnet run --project src/SecsGem.Verify -- \
+  --scenarios scenarios \
+  --port 6000 \
+  --report docs/verify-report.html</code></pre>
+<table>
+<tr><th>參數</th><th>說明</th></tr>
+<tr><td><code>--scenarios</code></td><td>場景目錄或單一 <code>.json</code> 檔（目錄則載入全部）</td></tr>
+<tr><td><code>--port</code></td><td>起始 port，每個場景遞增使用（避免互相干擾）</td></tr>
+<tr><td><code>--report</code></td><td>輸出 HTML 報告路徑</td></tr>
+</table>
+<p>結束碼：全部通過為 <code>0</code>，否則為 <code>1</code>（方便接 CI）。報告含每場景每步驟的 PASS/FAIL、細節與訊息追蹤。</p>
+
+<h2>5. 撰寫自己的場景</h2>
+<p>場景為 JSON，含設備設定與步驟清單。範例（節錄）：</p>
+<pre><code>{
+  "name": "連線與狀態查詢",
+  "equipment": {
+    "mdln": "DEMO-EQP", "softRev": "1.0.0",
+    "svids": [ { "id": 1, "name": "ProcessState", "value": { "A": "IDLE" } } ]
+  },
+  "steps": [
+    { "op": "send", "sxf": "S1F13", "body": { "L": [] }, "expect": "S1F14",
+      "asserts": [ { "path": "0", "bin": 0 } ] },
+    { "op": "send", "sxf": "S1F3", "body": { "L": [ { "U4": 1 } ] },
+      "expect": "S1F4", "asserts": [ { "path": "0", "ascii": "IDLE" } ] }
+  ]
+}</code></pre>
+
+<h3>步驟 Op</h3>
+<table>
+<tr><th>Op</th><th>動作</th></tr>
+<tr><td><code>send</code></td><td>Host 送出 <code>sxf</code> 訊息；有 <code>expect</code> 則等待回覆並比對</td></tr>
+<tr><td><code>trigger-event</code></td><td>設備觸發 <code>ceid</code> → 送 S6F11 事件報表</td></tr>
+<tr><td><code>set-alarm</code></td><td>設備觸發 <code>alid</code> 警報 → 送 S5F1</td></tr>
+<tr><td><code>expect-event</code></td><td>斷言主機收到指定 <code>ceid</code> 的事件報表</td></tr>
+<tr><td><code>expect-alarm</code></td><td>斷言主機收到指定 <code>alid</code> 的警報</td></tr>
+<tr><td><code>delay</code></td><td>延遲 <code>delayMs</code> 毫秒</td></tr>
+</table>
+
+<h3>SECS-II 的 JSON 表示法（SML-JSON）</h3>
+<p>每個資料項目為「單鍵物件」，鍵為格式碼、值為內容：</p>
+<table>
+<tr><th>寫法</th><th>意義</th></tr>
+<tr><td><code>{ "L": [ ... ] }</code></td><td>List（子項目陣列）</td></tr>
+<tr><td><code>{ "A": "text" }</code></td><td>ASCII 字串</td></tr>
+<tr><td><code>{ "U4": 1 }</code> 或 <code>{ "U4": [1,2,3] }</code></td><td>無號 32 位元（單值或陣列）</td></tr>
+<tr><td><code>{ "Boolean": true }</code></td><td>布林</td></tr>
+<tr><td><code>{ "B": [1, 255] }</code> 或 <code>{ "B": "01 FF" }</code></td><td>二進位（陣列或 hex 字串）</td></tr>
+</table>
+<p class="muted">其餘數值型別 <code>U1/U2/U8/I1/I2/I4/I8/F4/F8</code> 同理。</p>
+
+<h3>斷言 asserts</h3>
+<p><code>path</code> 為以點分隔的索引（如 <code>"1.0.1"</code> 表示 root[1][0][1]），對該節點比對：
+<code>ascii</code>（字串）、<code>u4</code>（數值）、<code>bin</code>（第一個 byte）。空字串 <code>""</code> 代表 root 本身。</p>
+
+<h2>6. 專案結構</h2>
+<pre><code>secs-gem-simulator/
+  src/SecsGem.Core/        協定引擎
+  src/SecsGem.Scenarios/   場景 schema + 斷言 + 報告
+  src/SecsGem.Verify/      headless 驗證 CLI
+  src/SecsGem.Web/         Blazor Server 觀測介面
+  tests/                   單元 + 整合測試
+  scenarios/               場景 JSON 範例
+  docs/                    本說明 + 介紹 + 驗證報告</code></pre>
+
+<hr>
+<p class="muted">© Lumeon Tech · 明際資訊 · MIT License · 詳見 <a href="intro.html">介紹與架構</a></p>
+
+</body>
+</html>

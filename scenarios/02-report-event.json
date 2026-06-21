@@ -1,0 +1,26 @@
+{
+  "name": "02 報表定義與事件報表",
+  "description": "定義報表 S2F33 → 連結事件 S2F35 → 啟用 S2F37 → 設備觸發 → 主機收到 S6F11",
+  "equipment": {
+    "mdln": "DEMO-EQP",
+    "softRev": "1.0.0",
+    "svids": [ { "id": 1, "name": "ProcessState", "value": { "A": "RUN" } } ],
+    "dvids": [ { "id": 10, "name": "WaferId", "value": { "A": "W777" } } ],
+    "ceids": [ { "id": 101, "name": "ProcessStart" } ]
+  },
+  "steps": [
+    { "op": "send", "desc": "建立通訊", "sxf": "S1F13", "body": { "L": [] }, "expect": "S1F14" },
+    { "op": "send", "desc": "定義報表 RPTID1=[DVID10,SVID1]", "sxf": "S2F33",
+      "body": { "L": [ { "U4": 0 }, { "L": [ { "L": [ { "U4": 1 }, { "L": [ { "U4": 10 }, { "U4": 1 } ] } ] } ] } ] },
+      "expect": "S2F34", "asserts": [ { "path": "", "bin": 0 } ] },
+    { "op": "send", "desc": "連結 CEID101 → RPTID1", "sxf": "S2F35",
+      "body": { "L": [ { "U4": 0 }, { "L": [ { "L": [ { "U4": 101 }, { "L": [ { "U4": 1 } ] } ] } ] } ] },
+      "expect": "S2F36", "asserts": [ { "path": "", "bin": 0 } ] },
+    { "op": "send", "desc": "啟用 CEID101", "sxf": "S2F37",
+      "body": { "L": [ { "Boolean": true }, { "L": [ { "U4": 101 } ] } ] },
+      "expect": "S2F38", "asserts": [ { "path": "", "bin": 0 } ] },
+    { "op": "trigger-event", "desc": "設備觸發 CEID101", "ceid": 101 },
+    { "op": "expect-event", "desc": "主機應收到事件，含 W777 / RUN", "ceid": 101,
+      "asserts": [ { "path": "0.1.0", "ascii": "W777" }, { "path": "0.1.1", "ascii": "RUN" } ] }
+  ]
+}

@@ -1,0 +1,109 @@
+@page "/"
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+
+<PageTitle>SECS/GEM 模擬器</PageTitle>
+
+<style>
+    .wrap { font-family: "Noto Sans TC", system-ui, sans-serif; color: #1a1a1a; max-width: 1100px; }
+    .status { display: flex; gap: 18px; flex-wrap: wrap; margin: 12px 0; padding: 10px 14px; background: #fafafa; border: 1px solid #e6e6e6; border-radius: 8px; }
+    .status b { font-size: .8rem; color: #777; display: block; }
+    .badge { font-weight: 600; }
+    .sel { color: #127a2b; } .notsel { color: #b07b00; } .down { color: #b00020; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+    button { padding: 6px 12px; border: 1px solid #ccc; background: #fff; border-radius: 6px; cursor: pointer; font-size: .9rem; }
+    button:hover { background: #f0f0f0; }
+    button.go { border-color: #127a2b; color: #127a2b; }
+    button.eqp { border-color: #2256b0; color: #2256b0; }
+    table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+    th, td { border: 1px solid #e0e0e0; padding: 4px 8px; text-align: left; }
+    th { background: #fafafa; position: sticky; top: 0; }
+    .traceBox { max-height: 420px; overflow: auto; border: 1px solid #e0e0e0; border-radius: 6px; }
+    .mono { font-family: ui-monospace, Consolas, monospace; }
+    .dirHE { color: #2256b0; } .dirEH { color: #127a2b; } .dirInfo { color: #888; }
+    .hex { color: #999; font-size: .75rem; }
+</style>
+
+<div class="wrap">
+    <h1>SECS/GEM Host + Equipment 模擬器</h1>
+    <p>進程內 EQP（被動）+ Host（主動）經<strong>真實 TCP loopback 127.0.0.1</strong>對接。
+       點按鈕驅動 GEM 對話，下方即時觀察 HSMS/SECS-II 訊息流。</p>
+
+    @if (!_bench.Started)
+    {
+        <button class="go" @onclick="Start">▶ 啟動模擬器（連線）</button>
+    }
+    else
+    {
+        <div class="status">
+            <div><b>Port</b><span class="mono">127.0.0.1:@_bench.Port</span></div>
+            <div><b>EQP HSMS</b><span class="badge @StateClass(_bench.EqpState)">@_bench.EqpState</span></div>
+            <div><b>Host HSMS</b><span class="badge @StateClass(_bench.HostState)">@_bench.HostState</span></div>
+            <div><b>通訊狀態</b><span class="badge">@_bench.CommState</span></div>
+            <div><b>控制狀態</b><span class="badge">@_bench.ControlState</span></div>
+        </div>
+
+        <div class="actions">
+            <button @onclick="_bench.EstablishAsync">S1F13 建立通訊</button>
+            <button @onclick="_bench.AreYouThereAsync">S1F1 AYT</button>
+            <button @onclick="_bench.ReadStatusAsync">S1F3 讀狀態</button>
+            <button @onclick="_bench.ReadConstantsAsync">S2F13 讀常數</button>
+            <button @onclick="_bench.HostCommandAsync">S2F41 主機命令</button>
+            <button class="go" @onclick="_bench.GoOnlineAsync">S1F17 上線</button>
+            <button @onclick="_bench.GoOfflineAsync">S1F15 離線</button>
+            <button class="eqp" @onclick="_bench.TriggerEventAsync">設備觸發事件 → S6F11</button>
+            <button class="eqp" @onclick="_bench.FireAlarmAsync">設備觸發警報 → S5F1</button>
+        </div>
+    }
+
+    <h2>訊息追蹤（@_bench.TraceCount）</h2>
+    <div class="traceBox">
+        <table>
+            <thead><tr><th>#</th><th>時間</th><th>方向</th><th>訊息</th><th>Hex</th></tr></thead>
+            <tbody>
+            @foreach (var t in _bench.TraceSnapshot())
+            {
+                <tr>
+                    <td class="mono">@t.Seq</td>
+                    <td class="mono">@t.Time</td>
+                    <td class="@DirClass(t.Dir)">@t.Dir</td>
+                    <td class="mono">@t.Label</td>
+                    <td class="hex mono">@Truncate(t.Hex)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private readonly SimulatorBench _bench = new();
+
+    protected override void OnInitialized() => _bench.OnChange += OnBenchChanged;
+
+    private void OnBenchChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task Start() => await _bench.StartAsync();
+
+    private static string StateClass(string s) => s switch
+    {
+        "Selected" => "sel",
+        "Connected" => "notsel",
+        _ => "down"
+    };
+
+    private static string DirClass(string dir) => dir switch
+    {
+        "H→E" => "dirHE",
+        "E→H" => "dirEH",
+        _ => "dirInfo"
+    };
+
+    private static string Truncate(string hex) => hex.Length > 60 ? hex[..60] + " …" : hex;
+
+    public async ValueTask DisposeAsync()
+    {
+        _bench.OnChange -= OnBenchChanged;
+        await _bench.DisposeAsync();
+    }
+}
