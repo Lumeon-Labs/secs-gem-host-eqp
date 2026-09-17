@@ -40,6 +40,17 @@ scenarios/               場景 JSON 範例
 docs/                    使用說明 / 介紹 / 驗證報告 / 審核帳本
 ```
 
+## 要把 SECS/GEM 接到你的設備？
+
+這個模擬器是我理解協定的方式，也是我接案時的驗證工具。需要這些協助可以找我：
+
+- 設備端 SECS/GEM 對接、驗收前健檢、既有實作除錯
+- 時計諮詢 NT$2,500／小時（2 小時起、遠端），或專案報價
+
+聯絡：<https://mars-industrial.pages.dev/#contact> ・ LINE 官方帳號 [@935pczdn](https://line.me/R/ti/p/@935pczdn)
+
+想系統性學這套協定：[SECS/GEM 實戰手冊（預購中）](https://mars-industrial.pages.dev/secs-gem-handbook/)
+
 ## License
 
-MIT © 2026 Lumeon Tech · 明際資訊 · https://lumeon-tech.io
+MIT © 2026 Mars · https://mars-industrial.pages.dev
